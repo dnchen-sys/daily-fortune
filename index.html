@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>每日抽签</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+@font-face {
+  font-family: 'Zpix';
+  src: url('https://cdn.jsdelivr.net/gh/SolidZORO/zpix-pixel-font@main/dist/Zpix.woff2') format('woff2');
+  font-display: swap;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  background-color: #f5e6c8;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-family: 'Zpix', 'Press Start 2P', monospace;
+  image-rendering: pixelated;
+  overflow: hidden;
+}
+
+.container {
+  width: 100%;
+  max-width: 480px;
+  padding: 20px;
+  text-align: center;
+  position: relative;
+}
+
+/* 像素装饰背景 */
+.pixel-bg {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.pixel-dot {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  background: #e0d0a8;
+  opacity: 0.6;
+}
+
+/* 标题 */
+.title {
+  font-size: 28px;
+  color: #5c3d2e;
+  text-shadow: 3px 3px 0 #d4a574;
+  margin-bottom: 10px;
+  position: relative;
+  z-index: 1;
+  letter-spacing: 4px;
+}
+
+.subtitle {
+  font-size: 12px;
+  color: #8b6f5e;
+  margin-bottom: 30px;
+  position: relative;
+  z-index: 1;
+}
+
+/* 签筒区域 */
+.fortune-area {
+  position: relative;
+  z-index: 1;
+  min-height: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 签筒 */
+.cylinder-wrapper {
+  position: relative;
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+
+.cylinder-wrapper:hover {
+  transform: scale(1.02);
+}
+
+.cylinder-wrapper.disabled {
+  cursor: default;
+}
+
+.cylinder-wrapper.disabled:hover {
+  transform: none;
+}
+
+.cylinder {
+  position: relative;
+  width: 120px;
+  height: 180px;
+  margin: 0 auto;
+}
+
+/* 签筒身体 */
+.cylinder-body {
+  position: absolute;
+  bottom: 0;
+  left: 10px;
+  width: 100px;
+  height: 150px;
+  background: linear-gradient(90deg, #8b4513 0%, #a0522d 20%, #cd853f 50%, #a0522d 80%, #8b4513 100%);
+  border: 4px solid #5c3d2e;
+  border-radius: 4px 4px 8px 8px;
+  image-rendering: pixelated;
+}
+
+/* 签筒木纹 */
+.cylinder-body::before {
+  content: '';
+  position: absolute;
+  top: 20px;
+  left: 8px;
+  right: 8px;
+  height: 3px;
+  background: #6b3410;
+  box-shadow:
+    0 18px 0 #6b3410,
+    0 36px 0 #6b3410,
+    0 54px 0 #6b3410,
+    0 72px 0 #6b3410,
+    0 90px 0 #6b3410;
+  opacity: 0.3;
+}
+
+/* 签筒口 */
+.cylinder-top {
+  position: absolute;
+  top: 22px;
+  left: 4px;
+  width: 112px;
+  height: 16px;
+  background: #a0522d;
+  border: 4px solid #5c3d2e;
+  border-radius: 4px;
+}
+
+/* 签筒里的签条（装饰） */
+.sticks {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 60px;
+  height: 30px;
+}
+
+.stick {
+  position: absolute;
+  bottom: 0;
+  width: 6px;
+  height: 28px;
+  background: #f5deb3;
+  border: 2px solid #d2b48c;
+  border-radius: 2px 2px 0 0;
+}
+
+.stick:nth-child(1) { left: 8px; transform: rotate(-12deg); height: 24px; }
+.stick:nth-child(2) { left: 16px; transform: rotate(-5deg); height: 28px; }
+.stick:nth-child(3) { left: 24px; transform: rotate(3deg); height: 26px; }
+.stick:nth-child(4) { left: 32px; transform: rotate(8deg); height: 22px; }
+.stick:nth-child(5) { left: 40px; transform: rotate(14deg); height: 25px; }
+
+/* 点击提示 */
+.tap-hint {
+  margin-top: 16px;
+  font-size: 13px;
+  color: #8b6f5e;
+  animation: blink 1.2s infinite;
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+/* 摇晃动画 */
+@keyframes shake {
+  0% { transform: rotate(0deg); }
+  10% { transform: rotate(-8deg); }
+  20% { transform: rotate(8deg); }
+  30% { transform: rotate(-10deg); }
+  40% { transform: rotate(10deg); }
+  50% { transform: rotate(-8deg); }
+  60% { transform: rotate(8deg); }
+  65% { transform: rotate(-6deg); }
+  70% { transform: rotate(6deg); }
+  75% { transform: rotate(-4deg); }
+  80% { transform: rotate(4deg); }
+  85% { transform: rotate(-2deg); }
+  90% { transform: rotate(2deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.cylinder-wrapper.shaking {
+  animation: shake 1.5s ease-in-out;
+  transform-origin: center bottom;
+}
+
+/* 签条弹出 */
+.popping-stick {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%) translateY(0);
+  width: 8px;
+  height: 60px;
+  background: linear-gradient(180deg, #ff6b6b 0%, #f5deb3 20%, #f5deb3 100%);
+  border: 2px solid #d2b48c;
+  border-radius: 3px 3px 0 0;
+  opacity: 0;
+  z-index: 10;
+}
+
+@keyframes popOut {
+  0% { opacity: 0; transform: translateX(-50%) translateY(20px); }
+  30% { opacity: 1; transform: translateX(-50%) translateY(0px); }
+  50% { transform: translateX(-50%) translateY(-40px); }
+  70% { transform: translateX(-50%) translateY(-35px); }
+  85% { transform: translateX(-50%) translateY(-50px); }
+  100% { transform: translateX(-50%) translateY(-45px); opacity: 1; }
+}
+
+.popping-stick.active {
+  animation: popOut 0.8s ease-out forwards;
+}
+
+/* 签文展示卡片 */
+.result-card {
+  display: none;
+  margin-top: 24px;
+  padding: 24px 20px;
+  background: #fff8ee;
+  border: 4px solid #5c3d2e;
+  box-shadow: 6px 6px 0 #d4a574;
+  border-radius: 4px;
+  position: relative;
+  z-index: 1;
+}
+
+.result-card.show {
+  display: block;
+  animation: cardIn 0.5s ease-out;
+}
+
+@keyframes cardIn {
+  0% { opacity: 0; transform: scale(0.8) translateY(20px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* 签的等级 */
+.fortune-level {
+  display: inline-block;
+  padding: 6px 20px;
+  font-size: 22px;
+  font-weight: bold;
+  color: #fff;
+  background: #c0392b;
+  border: 3px solid #922b21;
+  box-shadow: 3px 3px 0 #922b21;
+  margin-bottom: 16px;
+  letter-spacing: 4px;
+}
+
+.fortune-level.level-大吉 { background: #e74c3c; border-color: #c0392b; }
+.fortune-level.level-中吉 { background: #e67e22; border-color: #d35400; }
+.fortune-level.level-小吉 { background: #f39c12; border-color: #e67e22; }
+.fortune-level.level-吉 { background: #27ae60; border-color: #1e8449; }
+.fortune-level.level-末吉 { background: #2980b9; border-color: #2471a3; }
+.fortune-level.level-平 { background: #8e8e8e; border-color: #6c6c6c; }
+
+/* 签文内容 */
+.fortune-text {
+  font-size: 16px;
+  color: #5c3d2e;
+  line-height: 1.8;
+  margin-top: 8px;
+  padding: 0 8px;
+}
+
+/* 装饰线 */
+.divider {
+  width: 60px;
+  height: 3px;
+  background: #d4a574;
+  margin: 12px auto;
+}
+
+/* 日期 */
+.fortune-date {
+  font-size: 11px;
+  color: #b0956e;
+  margin-top: 12px;
+}
+
+/* 按钮 */
+.btn-retry {
+  display: none;
+  margin: 20px auto 0;
+  padding: 12px 24px;
+  font-family: 'Zpix', 'Press Start 2P', monospace;
+  font-size: 14px;
+  color: #5c3d2e;
+  background: #f5deb3;
+  border: 3px solid #5c3d2e;
+  box-shadow: 4px 4px 0 #d4a574;
+  cursor: pointer;
+  position: relative;
+  z-index: 1;
+  transition: all 0.1s;
+}
+
+.btn-retry:hover {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 #d4a574;
+}
+
+.btn-retry:active {
+  transform: translate(4px, 4px);
+  box-shadow: 0 0 0 #d4a574;
+}
+
+.btn-retry.disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  color: #8b6f5e;
+}
+
+.btn-retry.disabled:hover {
+  transform: none;
+  box-shadow: 4px 4px 0 #d4a574;
+}
+
+.btn-retry.show {
+  display: inline-block;
+}
+
+/* 底部装饰 */
+.footer {
+  margin-top: 30px;
+  font-size: 10px;
+  color: #b0956e;
+  position: relative;
+  z-index: 1;
+}
+
+/* 粒子效果 */
+.particle {
+  position: fixed;
+  pointer-events: none;
+  z-index: 100;
+  font-size: 16px;
+  animation: particleFly 1s ease-out forwards;
+}
+
+@keyframes particleFly {
+  0% { opacity: 1; transform: translate(0, 0) scale(1); }
+  100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(0.5); }
+}
+
+/* 响应式 */
+@media (max-width: 360px) {
+  .title { font-size: 22px; }
+  .fortune-text { font-size: 14px; }
+}
+</style>
+</head>
+<body>
+
+<div class="pixel-bg" id="pixelBg"></div>
+
+<div class="container">
+  <h1 class="title">每 日 抽 签</h1>
+  <p class="subtitle">- 求一支好签，过美好一天 -</p>
+
+  <div class="fortune-area">
+    <div class="cylinder-wrapper" id="cylinderWrapper" onclick="drawFortune()">
+      <div class="cylinder">
+        <div class="sticks" id="sticks">
+          <div class="stick"></div>
+          <div class="stick"></div>
+          <div class="stick"></div>
+          <div class="stick"></div>
+          <div class="stick"></div>
+        </div>
+        <div class="cylinder-top"></div>
+        <div class="cylinder-body"></div>
+        <div class="popping-stick" id="poppingStick"></div>
+      </div>
+      <p class="tap-hint" id="tapHint">👆 点击签筒抽签</p>
+    </div>
+
+    <div class="result-card" id="resultCard">
+      <div class="fortune-level" id="fortuneLevel"></div>
+      <div class="divider"></div>
+      <p class="fortune-text" id="fortuneText"></p>
+      <p class="fortune-date" id="fortuneDate"></p>
+    </div>
+
+    <button class="btn-retry" id="btnRetry" onclick="resetFortune()">🔄 再抽一次</button>
+  </div>
+
+  <p class="footer">🎋 像素签筒 · 好运常伴</p>
+</div>
+
+<script>
+// 签文数据
+const fortunes = [
+  { level: '大吉', text: '今天适合吃好吃的，世界会因此变得更美好' },
+  { level: '大吉', text: '今天说出的愿望，宇宙已经签收了' },
+  { level: '大吉', text: '有人正在想你，而且是带着笑容想的' },
+  { level: '大吉', text: '好运正在派送中，请保持心情畅通' },
+  { level: '大吉', text: '今天的你会发光，走到哪里都是焦点' },
+  { level: '中吉', text: '会在口袋里发现以前藏的零钱' },
+  { level: '中吉', text: '今天很适合戴上耳机，听一首老歌' },
+  { level: '中吉', text: '下午会收到一个让你微笑的消息' },
+  { level: '中吉', text: '出门遇到的红绿灯，绿灯会多一些' },
+  { level: '中吉', text: '今天的饭菜会格外好吃，每一口都是满足' },
+  { level: '小吉', text: '今天拍的照片会特别好看' },
+  { level: '小吉', text: '会突然想起一个好久没联系的朋友' },
+  { level: '小吉', text: '路过的猫咪会多看你一眼' },
+  { level: '小吉', text: '今天适合整理房间，会发现遗忘的小宝贝' },
+  { level: '小吉', text: '晚上会做一个甜甜的梦' },
+  { level: '吉', text: '喝的第一杯水温度刚刚好' },
+  { level: '吉', text: '今天的天气正好适合你穿的衣服' },
+  { level: '吉', text: '会听到一句很暖心的话' },
+  { level: '吉', text: '坐公交刚好有座位，不多不少' },
+  { level: '吉', text: '今天适合散步，会看到很美的风景' },
+  { level: '吉', text: '泡的茶浓淡恰好，一切都刚刚好' },
+  { level: '末吉', text: '运气在积攒中，明天会更好一点' },
+  { level: '末吉', text: '今天适合学一个小技能，未来会派上用场' },
+  { level: '末吉', text: '虽然平凡的一天，但有你喜欢的事可以做' },
+  { level: '末吉', text: '好运在转角处，再耐心走几步' },
+  { level: '末吉', text: '今天种下的种子，以后会开花' },
+  { level: '平', text: '平平淡淡也是一种幸福，今天适合放空自己' },
+  { level: '平', text: '没有特别的事发生，就是最好的事' },
+  { level: '平', text: '今天适合做一个安静的美人，享受独处' },
+  { level: '平', text: '一切如常就是最大的幸运' },
+];
+
+// 获取今天的日期字符串
+function getToday() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// 基于日期的伪随机（同一天同一个结果）
+function seededRandom(seed) {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    const char = seed.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash;
+  }
+  return Math.abs(hash) % fortunes.length;
+}
+
+// 生成粒子效果
+function spawnParticles(x, y) {
+  const emojis = ['✨', '🌟', '⭐', '💫', '🎋'];
+  for (let i = 0; i < 8; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+    p.style.left = x + 'px';
+    p.style.top = y + 'px';
+    const angle = (Math.PI * 2 / 8) * i;
+    const dist = 60 + Math.random() * 40;
+    p.style.setProperty('--tx', Math.cos(angle) * dist + 'px');
+    p.style.setProperty('--ty', Math.sin(angle) * dist + 'px');
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 1000);
+  }
+}
+
+// 格式化日期为中文显示
+function formatDate(dateStr) {
+  const parts = dateStr.split('-');
+  return `${parts[0]}年${parseInt(parts[1])}月${parseInt(parts[2])}日`;
+}
+
+let isAnimating = false;
+
+function drawFortune() {
+  if (isAnimating) return;
+
+  const today = getToday();
+  const saved = localStorage.getItem('fortune_date');
+
+  // 如果今天已抽过，不重复触发动画
+  if (saved === today) return;
+
+  isAnimating = true;
+
+  const wrapper = document.getElementById('cylinderWrapper');
+  const hint = document.getElementById('tapHint');
+  const stick = document.getElementById('poppingStick');
+  const card = document.getElementById('resultCard');
+  const btn = document.getElementById('btnRetry');
+
+  // 隐藏提示
+  hint.style.display = 'none';
+
+  // 签筒摇晃
+  wrapper.classList.add('shaking');
+
+  // 摇晃结束后弹出签条
+  setTimeout(() => {
+    stick.classList.add('active');
+  }, 1200);
+
+  // 签条弹出后显示结果
+  setTimeout(() => {
+    wrapper.classList.remove('shaking');
+    wrapper.classList.add('disabled');
+
+    // 获取签文（随机）
+    const index = Math.floor(Math.random() * fortunes.length);
+    const fortune = fortunes[index];
+
+    // 保存到 localStorage
+    localStorage.setItem('fortune_date', today);
+    localStorage.setItem('fortune_index', index);
+
+    // 显示签文
+    showResult(fortune, today);
+
+    // 粒子效果
+    const rect = card.getBoundingClientRect();
+    spawnParticles(rect.left + rect.width / 2, rect.top + rect.height / 2);
+
+    isAnimating = false;
+  }, 2200);
+}
+
+function showResult(fortune, dateStr) {
+  const card = document.getElementById('resultCard');
+  const level = document.getElementById('fortuneLevel');
+  const text = document.getElementById('fortuneText');
+  const date = document.getElementById('fortuneDate');
+  const btn = document.getElementById('btnRetry');
+
+  level.textContent = fortune.level;
+  level.className = 'fortune-level level-' + fortune.level;
+  text.textContent = '「' + fortune.text + '」';
+  date.textContent = formatDate(dateStr) + ' 的签';
+
+  card.classList.add('show');
+  btn.classList.add('show');
+}
+
+function resetFortune() {
+  localStorage.removeItem('fortune_date');
+  localStorage.removeItem('fortune_index');
+
+  // 重置 UI
+  const wrapper = document.getElementById('cylinderWrapper');
+  const hint = document.getElementById('tapHint');
+  const stick = document.getElementById('poppingStick');
+  const card = document.getElementById('resultCard');
+  const btn = document.getElementById('btnRetry');
+
+  wrapper.classList.remove('shaking', 'disabled');
+  stick.classList.remove('active');
+  card.classList.remove('show');
+  btn.classList.remove('show');
+  hint.style.display = '';
+}
+
+// 生成像素背景装饰点
+function initPixelBg() {
+  const bg = document.getElementById('pixelBg');
+  const count = 40;
+  for (let i = 0; i < count; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'pixel-dot';
+    dot.style.left = Math.random() * 100 + '%';
+    dot.style.top = Math.random() * 100 + '%';
+    dot.style.width = (2 + Math.floor(Math.random() * 4)) + 'px';
+    dot.style.height = dot.style.width;
+    bg.appendChild(dot);
+  }
+}
+
+// 页面加载检查是否今天已抽过
+function checkToday() {
+  const today = getToday();
+  const saved = localStorage.getItem('fortune_date');
+
+  if (saved === today) {
+    const index = parseInt(localStorage.getItem('fortune_index'));
+    const fortune = fortunes[index];
+
+    if (fortune) {
+      const hint = document.getElementById('tapHint');
+      const wrapper = document.getElementById('cylinderWrapper');
+      const stick = document.getElementById('poppingStick');
+
+      hint.style.display = 'none';
+      wrapper.classList.add('disabled');
+      stick.classList.add('active');
+
+      showResult(fortune, today);
+    }
+  }
+}
+
+// 初始化
+initPixelBg();
+checkToday();
+</script>
+
+</body>
+</html>
